@@ -18,7 +18,7 @@
 
 v1 뒤 보완(`v1.0.x`, 2026-11-30 시연 준비 중 찾음):
 
-6. 문제 설명 형식(정해진 제목, 해요체, 등록 때 검사)과 실습 화면 문제 탭 정보 칸: [ADR 038](decisions/038-문제-설명-형식과-정보-칸.md), [specs/problem-description](specs/problem-description/tasks.md)
+6. 문제 설명 형식(정해진 제목, 해요체, 등록 때 검사)과 실습 화면 문제 탭 정보 칸: [ADR 038](decisions/038-문제-설명-형식과-정보-칸.md), [specs/problem-description](specs/problem-description/tasks.md). 끝남(2026-12-01). 실습에 들어오면 문제부터 보이고 완료 뒤 연 해답은 결과를 바꾸지 않는 수정(hackforge-fe #41)과 함께 `v1.0.1`
 
 ## v1.1
 
