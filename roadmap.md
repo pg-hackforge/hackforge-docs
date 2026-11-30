@@ -16,6 +16,10 @@
 4. 실습 화면 보완(공격 대상 주소창, 방어 검증 전후 안내, 완료 화면, 화면 문구·표시 수정, 방어 검증 결과가 보이지 않던 버그): [ADR 035](decisions/035-실습-화면-보완.md), [specs/lab-ui-polish](specs/lab-ui-polish/tasks.md). 공격 대상 POST 502는 hackforge-be #78
 5. 통과한 뒤 해답 열기(ADR 016 #11과 백엔드가 달랐음): [ADR 036](decisions/036-통과한-뒤-해답.md). 미정이던 것을 v1에서 고치기로 함(2026-11-30 사람이 결정). hackforge-be #80, #81, hackforge-fe #39
 
+v1 뒤 보완(`v1.0.x`, 2026-11-30 시연 준비 중 찾음):
+
+6. 문제 설명 형식(정해진 제목, 해요체, 등록 때 검사)과 실습 화면 문제 탭 정보 칸: [ADR 038](decisions/038-문제-설명-형식과-정보-칸.md), [specs/problem-description](specs/problem-description/tasks.md)
+
 ## v1.1
 
 - 배포 준비(v1에서 옮김, 2026-11-27 사람이 결정). 미정(결정 필요): 운영 서버 사양, 학교 규칙, 공유기 NAT와 hairpin NAT, 운영 시작 날짜, 백엔드와 DB를 클러스터 안에 둘지, reverse proxy, 노드 이미지 import, 배포 방법, DB 백업, 첫 관리자 계정
@@ -45,7 +49,7 @@
   - 공격 대상 서비스 상태 "web · 정상"(확정 캡처 `lab-target`). 백엔드 API가 필요함
   - 재배포 진행 단계 표시(시안 `lab/07-redeploy`)
   - 터미널 지우기·복사, 연결 정보(시안 `lab/05-terminal`)
-  - 문제 설명·상세의 정보 칸(최대 시도, 힌트 수, 자동 종료)과 "이 문제의 내 기록"(시안 `lab/02-problem`, `main/07-problem-detail`)
+  - 문제 상세 화면의 정보 칸과 "이 문제의 내 기록"(시안 `main/07-problem-detail`). 실습 화면 문제 탭의 정보 칸은 v1 뒤 보완 6으로 옮김
   - 공격 검증 FAIL 판정 근거 카드(시안 `lab/16-attack-fail`)
 
 ## 그 뒤
