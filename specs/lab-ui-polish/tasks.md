@@ -29,10 +29,12 @@
 ## 작업
 
 - [x] 1. [docs] ADR 035, 이 작업 목록 (확인: ADR 016·022·025와 맞음)
-- [ ] 2. [fe] 비밀번호 확인 즉시 표시, [가입하기] 상태, 난이도 점 4개, 승인 대기 문구, 홈 첫 카드 (테스트: 화면 테스트, mock 캡처)
-- [ ] 3. [fe] 방어 검증 결과가 보이지 않던 버그 (확인: 개발 백엔드로 재현과 수정 뒤 확인)
-- [ ] 4. [fe] 방어 검증 확인 창(몇 번째, 남은 실패, 재배포 후 검증)과 검증 중 진행 카드 (테스트: 화면 테스트, mock 캡처)
-- [ ] 5. [fe] 실습 완료 화면과 레일 [완료] (테스트: 화면 테스트, mock 캡처)
-- [ ] 6. [be] openapi.yaml: `GET /api/labs/{id}/target-location` (테스트: openapi lint)
-- [ ] 7. [be] gateway iframe 이동 기록, 세션 종료 때 정리, 조회 API (테스트: gateway·API 통합 테스트)
-- [ ] 8. [fe] 공격 대상 주소창: 경로 입력, 현재 경로, 뒤로·앞으로 (테스트: 화면 테스트, 개발 백엔드로 `idor-memo` 공격)
+- [x] 2. [fe] 비밀번호 확인 즉시 표시, [가입하기] 상태, 난이도 점 4개, 승인 대기 문구, 홈 첫 카드 (테스트: 화면 테스트, mock 캡처) — hackforge-fe #35
+- [ ] 3. [fe] 방어 검증 결과가 보이지 않던 버그 (확인: 개발 백엔드로 재현과 수정 뒤 확인). 보류: Chrome·Whale 모두 재현되지 않음(2026-11-30). 다시 생기면 그때 조사한다
+- [x] 4. [fe] 방어 검증 확인 창(몇 번째, 남은 실패, 재배포 후 검증)과 검증 중 진행 카드 (테스트: 화면 테스트, mock 캡처) — hackforge-fe #36
+- [x] 5. [fe] 실습 완료 화면과 레일 [완료] (테스트: 화면 테스트, mock 캡처) — hackforge-fe #37
+- [x] 6. [be] openapi.yaml: `GET /api/labs/{id}/target-location` (테스트: openapi lint) — hackforge-be #77
+- [x] 7. [be] gateway iframe 이동 기록, 세션 종료 때 정리, 조회 API (테스트: gateway·API 통합 테스트) — hackforge-be #79
+- [x] 8. [fe] 공격 대상 주소창: 경로 입력, 현재 경로, 뒤로·앞으로 (테스트: 화면 테스트, 개발 백엔드로 `idor-memo` 공격) — hackforge-fe #38
+
+작업 8을 확인하다 찾은 공격 대상 POST 502(쉬던 연결 재사용)는 hackforge-be #78로 고쳤다([운영 runbook](../../infra/lab-operations.md) known issues).
