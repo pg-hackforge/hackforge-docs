@@ -4,6 +4,7 @@ Ubuntu Server 24.04 single node에 kubeadm 1.35, containerd 2.x, Calico, Sysbox�
 
 - 결정: [ADR 005](../decisions/005-실습-환경-실행-기반.md), [ADR 006](../decisions/006-개발-VM과-운영-서버.md), [ADR 008](../decisions/008-개발-VM-실행-환경.md), [ADR 009](../decisions/009-sysbox-containerd-설정.md), [ADR 013](../decisions/013-실습-pod-격리와-백엔드-권한.md)(8단계)
 - 기준 버전 (2026-11-03): Ubuntu 24.04.5, 커널 6.8.0-147-generic, containerd 2.2.1, Kubernetes 1.35.10, Calico 3.33.0, Sysbox 0.7.1
+- 운영 서버(2026-11-30, [ADR 039](../decisions/039-운영-배포.md))도 이 순서로 구성했다. 다른 점은 아래 "운영 서버에서 다른 점"에 있다
 - 구성이 바뀌면 같은 PR에서 이 문서도 고친다.
 
 > kubeconfig, 인증서, 토큰은 커밋하지 않는다. 이 문서에도 경로만 적는다.
@@ -306,7 +307,7 @@ kubectl --kubeconfig ~/.kube/<클러스터이름>.yaml get nodes
 
 Pod 하나가 만들 수 있는 프로세스·스레드 수 상한이다. 노드의 모든 Pod에 걸리므로 백엔드(JVM 스레드), DB, Calico가 충분히 들어가는 값이어야 한다. 개발 VM에서 가장 많이 쓰는 Pod(calico-node)가 60개였다.
 
-새로 구성하는 클러스터는 3단계 `~/kubeadm-config.yaml` 끝에 아래를 붙여 `kubeadm init` 때 넣는다. 미확인: 개발 VM은 이미 구성된 뒤라 이 방식은 운영 서버 구성 때 확인한다.
+새로 구성하는 클러스터는 3단계 `~/kubeadm-config.yaml` 끝에 아래를 붙여 `kubeadm init` 때 넣는다. 운영 서버에서 이 방식으로 넣고 아래 확인을 통과했다(2026-11-30).
 
 ```yaml
 ---
@@ -342,7 +343,7 @@ kubectl delete pod pidcheck -n default
 
 ### 8.2 백엔드 권한과 실습 네트워크 차단
 
-`infra/k8s/`의 manifest 3개를 적용한다. hackforge-docs 저장소를 받은 관리 PC에서 실행한다.
+`infra/k8s/`의 manifest 3개를 적용한다. hackforge-docs 저장소를 받은 관리 PC에서 실행한다. 폴더에 모니터링 Helm values(`monitoring-values.yaml`)도 있어서 폴더째 적용하면 그 파일에서 오류가 나므로 파일을 하나씩 적는다.
 
 | 파일 | 내용 |
 |---|---|
@@ -351,7 +352,7 @@ kubectl delete pod pidcheck -n default
 | `lab-network-policy.yaml` | Calico GlobalNetworkPolicy. label `hackforge/lab=true`인 namespace의 Pod는 Ingress, Egress 모두 거절 |
 
 ```bash
-kubectl apply -f infra/k8s/
+kubectl apply -f infra/k8s/hackforge-backend.yaml -f infra/k8s/hackforge-backend-policy.yaml -f infra/k8s/lab-network-policy.yaml
 kubectl get sa -n hackforge hackforge-backend
 kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding
 kubectl get globalnetworkpolicies.projectcalico.org
@@ -458,6 +459,67 @@ $K get storageclass   # local-path (default)
 
 개발 VM에서는 방화벽을 켜지 않아서 이 섹션은 테스트하지 않았고, 운영 서버에서 확인 후 고친다. Ubuntu Server는 기본으로 `ufw`가 꺼져 있다. 켤 경우 single node에서 외부 inbound가 필요한 건 SSH(22)와 API server(6443, 관리 PC만)이고, 노드를 늘리면 노드 간 10250(kubelet), 4789/udp(Calico VXLAN), 5473(Calico Typha)도 연다. 실습 대상 앱과 IDE를 외부에 노출하는 방식은 #8·#10에서 정한다.
 
+## 운영 서버에서 다른 점
+
+운영 서버(미니 PC, Ubuntu 24.04.5, 2026-11-30)는 위 순서 그대로 구성했고 아래만 다르다. 실측: `kubeadm init` 33초, Sysbox 설치 93초, Sysbox Pod Ready 23초, Compose(nginx + PostgreSQL) 첫 pull과 healthy까지 26초(Pod 생성부터 60초), 디스크 sync write 20초에 4,684회.
+
+### 고정 노드 주소
+
+`kubeadm init`은 `<NODE_IP>`를 API server 인증서, etcd, kubelet에 넣는다. 서버의 NIC나 사설 IP가 나중에 바뀌면(운영 서버는 Wi-Fi로 구성하고 유선으로 운영, ADR 039) 클러스터를 다시 만들어야 한다. 그래서 어느 NIC에도 묶이지 않는 dummy interface에 고정 주소를 두고 그 주소를 `<NODE_IP>`로 쓴다. 외부 통신은 default route NIC로 그대로 나간다.
+
+```bash
+printf '[NetDev]\nName=hfnode0\nKind=dummy\n' | sudo tee /etc/systemd/network/10-hfnode0.netdev
+printf '[Match]\nName=hfnode0\n\n[Network]\nAddress=10.200.0.1/32\nConfigureWithoutCarrier=yes\n' | sudo tee /etc/systemd/network/10-hfnode0.network
+sudo networkctl reload
+ip -br addr show hfnode0      # 10.200.0.1/32. 재부팅 뒤에도 같아야 한다
+```
+
+- 주소는 Pod 대역(`10.244.0.0/16`)과 Service 대역(`10.96.0.0/12`)과 겹치지 않게 고른다
+- 3단계 `kubeadm-config.yaml`: `<NODE_IP>`에 `10.200.0.1`, `ClusterConfiguration`에 관리 PC가 쓸 주소를 인증서에 넣는다
+
+  ```yaml
+  apiServer:
+    certSANs:
+      - 10.200.0.1
+      - <관리 PC에서 쓰는 서버 주소(운영은 Tailscale IP)>
+  ```
+
+- 4단계 `Installation`의 `calicoNetwork`에 node 주소를 고정 주소로 쓰게 한다. 없으면 Calico가 Wi-Fi NIC 주소를 고를 수 있다
+
+  ```yaml
+      nodeAddressAutodetectionV4:
+        kubernetes: NodeInternalIP
+  ```
+
+- 7단계 관리 PC kubeconfig의 `server`를 인증서에 넣은 주소(`https://<Tailscale IP>:6443`)로 바꾼다
+
+### NTP가 막힌 네트워크
+
+학교망이 NTP(UDP 123)를 막아 `systemd-timesyncd`가 맞추지 못했고, 서버 시각이 7시간 빨라 `pkgs.k8s.io` 인증서가 만료로 보였다(`curl: (60) certificate has expired`). HTTPS 응답의 `Date` 헤더로 맞추는 `htpdate`를 쓴다. 1단계 직후에 한다.
+
+```bash
+timedatectl | grep synchronized          # no면 아래
+sudo date -u -s "$(curl -skI https://www.google.com | awk -F': ' 'tolower($1)=="date"{print $2}' | tr -d '\r')"
+sudo apt-get install -y htpdate util-linux-extra
+sudo sed -i 's|^HTP_SERVERS=.*|HTP_SERVERS="https://www.google.com https://www.cloudflare.com https://github.com https://www.microsoft.com"|' /etc/default/htpdate
+sudo systemctl enable --now htpdate && sudo systemctl restart htpdate
+sudo hwclock --systohc                   # 재부팅 때 틀린 시각으로 시작하지 않게
+```
+
+3단계에서 kubelet을 설치한 뒤, kubelet이 시각을 맞춘 다음에 뜨게 한다.
+
+```bash
+sudo mkdir -p /etc/systemd/system/kubelet.service.d
+printf '[Unit]\nAfter=htpdate.service\nWants=htpdate.service\n' | sudo tee /etc/systemd/system/kubelet.service.d/05-after-htpdate.conf
+sudo systemctl daemon-reload
+```
+
+### 그 밖
+
+- 8.4 network 확인에 공유기 주소(`192.168.0.1:80`)도 넣었다. `default`는 open, 실습 namespace는 blocked
+- 8.3 백엔드 kubeconfig는 운영에서 백엔드가 호스트에서 돌아 서버 안에 두고 server는 고정 주소(`https://10.200.0.1:6443`)를 쓴다. 만료 없는 token 방식은 운영 runbook(`infra/production.md`)에서 정한다
+- 설치 중 임시 `sudo` NOPASSWD(`/etc/sudoers.d/90-hackforge-setup`)는 호스트 구성(production-deploy 작업 5)까지 두고 그 뒤 지운다
+
 ## known issues
 
 | 증상 | 원인 | 조치 |
@@ -469,6 +531,8 @@ $K get storageclass   # local-path (default)
 | Pod 안 dockerd: `iptables ... Permission denied (you must be root)` | Pod에 `hostUsers: false` 없음 | 6단계 Pod spec |
 | dockerd가 15초 넘게 늦게 뜸 | `docker:dind`가 TCP 2375를 TLS 없이 열어 경고 대기 | `--host=unix:///var/run/docker.sock`만 사용 |
 | Calico 설치 후 Pod 통신·DNS가 이상함 | Pod 대역이 노드 내부망과 겹침(기본 `192.168.0.0/16`) | `<POD_CIDR>`를 겹치지 않게 다시 설정 |
+| `curl: (60) certificate has expired`, `timedatectl`의 synchronized가 no | 네트워크가 NTP를 막아 시각이 틀림 | "NTP가 막힌 네트워크"의 `htpdate` |
+| `kubectl apply -f infra/k8s/`가 `monitoring-values.yaml`에서 `apiVersion not set` | 폴더에 Helm values가 같이 있음 | 8.2처럼 파일을 하나씩 적용 |
 
 ## Sysbox 제거
 
