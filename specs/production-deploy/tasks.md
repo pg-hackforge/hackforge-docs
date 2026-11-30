@@ -25,7 +25,7 @@
 
 - [x] 1. [docs] ADR 039, 이 작업 목록 (확인: ADR 006·022·037과 맞음)
 - [x] 2. [infra] 운영 서버 클러스터 설치(cluster-setup runbook 그대로, 다른 점은 runbook 고침) (확인: runbook 확인 단계, 테스트 문제 Pod) — 2026-11-30. 고정 노드 주소, htpdate, 실습 정책 확인까지. 테스트 문제 Pod는 문제 import와 함께 작업 6에서
-- [ ] 3. [be] tag push 때 Release에 jar 올리는 CI job (확인: 테스트 tag)
-- [ ] 4. [fe] tag push 때 Release에 빌드 파일 올리는 CI job (확인: 테스트 tag)
-- [ ] 5. [infra] 호스트 구성(PostgreSQL 18, Java 25, nginx, systemd 서비스, 운영 설정 파일)과 배포 스크립트, `infra/production.md` (확인: 배포와 되돌리기, 재부팅)
-- [ ] 6. [infra] 첫 배포: 문제 3개 import와 등록, 첫 관리자, 실습 끝까지, 공유기 포트포워딩 (확인: 학교 밖에서 실습)
+- [x] 3. [be] tag push 때 Release에 jar 올리는 CI job (확인: 테스트 tag) — hackforge-be #84. `v1.0.0`, `v1.0.1`에 수동 실행으로 올림
+- [x] 4. [fe] tag push 때 Release에 빌드 파일 올리는 CI job (확인: 테스트 tag) — hackforge-fe #44. `v1.0.0`, `v1.0.1`에 수동 실행으로 올림
+- [x] 5. [infra] 호스트 구성(PostgreSQL 18, Java 25, nginx, systemd 서비스, 운영 설정 파일)과 배포 스크립트, `infra/production.md` (확인: 배포와 되돌리기, 재부팅) — hackforge-docs #114. 2026-11-30 배포·되돌리기·재부팅 확인
+- [ ] 6. [infra] 첫 배포: 문제 3개 import와 등록, 첫 관리자, 실습 끝까지, 공유기 포트포워딩 (확인: 학교 밖에서 실습) — 2026-11-30 공유기 포트포워딩만 남음(서버를 유선으로 옮긴 뒤). 첫 배포 `v1.0.1`, 문제 3개, 첫 관리자, Tailscale로 실습 끝까지 확인

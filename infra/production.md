@@ -122,6 +122,52 @@ sudo hackforge-deploy --list     # 설치된 버전과 current
 
 Release 파일이 없는 tag(CI를 넣기 전에 publish한 Release)는 GitHub Actions에서 `release` workflow를 수동 실행(tag 입력)해 올린다.
 
+## 문제 넣기와 등록
+
+문제 이미지는 개발과 같이 노드에 import한다(ADR 039, 2026-12-01 사람이 결정. ADR 014 "빌드와 등록"). 문제 저장소에서 `sh build.sh <tag>`로 만든 `challenge-<slug>-<tag>.tar`를 서버로 옮겨 import하고, 관리 PC에서 `register.sh`로 운영 DB에 등록한다. import와 DB 접속에는 sudo가 필요해서 사람이 하거나 그때만 임시 sudo를 연다.
+
+```bash
+# 관리 PC
+scp challenge-<slug>-<tag>.tar <운영 서버>:challenges/
+# 서버
+sudo ctr -n k8s.io images import ~/challenges/challenge-<slug>-<tag>.tar
+sudo ctr -n k8s.io images ls -q | grep hackforge/challenge
+```
+
+`register.sh`의 `PSQL`은 운영 DB의 psql을 SSH로 부르는 명령이다. `-v` 값(설명, 해답, 스크립트)에 공백과 따옴표가 있어서 SSH 명령줄에 그대로 넘기면 원격 셸이 값을 쪼갠다. 인자를 하나씩 quote하는 wrapper를 쓴다.
+
+```bash
+# 관리 PC의 prod-psql
+#!/bin/bash
+exec ssh <운영 서버> "sudo -u postgres psql -d hackforge $(printf '%q ' "$@")"
+
+PSQL="bash prod-psql" sh register.sh <tag>      # 문제 저장소에서
+```
+
+등록은 백엔드가 한 번 떠서 migration이 끝난 뒤에 한다.
+
+## 첫 관리자
+
+개발과 같은 방법이다(ADR 039, 2026-12-01 사람이 결정. [계정 운영 runbook](account-operations.md)). 사람이 화면에서 가입하고, 그 계정을 SQL로 관리자로 올린다.
+
+```bash
+sudo -u postgres psql -d hackforge -c "update users set role='ADMIN', status='APPROVED' where email='<가입한 이메일>' returning id, role, status"
+```
+
+그 뒤의 가입 승인과 역할 변경은 관리 화면에서 한다.
+
+## sudo
+
+설치가 끝나면 임시 sudo NOPASSWD(`/etc/sudoers.d/90-hackforge-setup`)를 지우고, 배포 스크립트만 비밀번호 없이 쓰게 둔다(ADR 039, 2026-12-01 사람이 결정).
+
+```bash
+echo 'ubuntu ALL=(root) NOPASSWD: /usr/local/bin/hackforge-deploy' | sudo tee /etc/sudoers.d/80-hackforge-deploy
+sudo chmod 440 /etc/sudoers.d/80-hackforge-deploy && sudo visudo -c
+sudo rm -f /etc/sudoers.d/90-hackforge-setup
+sudo -n true                       # 비밀번호 요구(정상)
+sudo -n hackforge-deploy --list    # 비밀번호 없이 됨
+```
+
 ## 6. 공유기
 
 공유기에서 서버로 두 포트를 넘긴다. 서버는 유선으로 운영하므로 유선 연결 뒤 공유기에서 유선 IP를 고정(DHCP 예약)하고 그 주소로 넘긴다(ADR 039).
@@ -146,3 +192,10 @@ journalctl -u hackforge -n 50 --no-pager
 ```
 
 재부팅 뒤에도 위가 같아야 한다.
+
+## 첫 배포 기록 (2026-11-30)
+
+- `v1.0.1` 첫 배포 47초(받기 포함), migration 14개. `v1.0.0`으로 되돌리고 다시 `v1.0.1`로 배포해 fe 빌드와 백엔드가 바뀌는 것을 확인. 재부팅 뒤 서비스 7개(postgresql, nginx, hackforge, kubelet, htpdate, containerd, sysbox)와 node Ready, `current` 유지
+- 문제 3개 import(sqli-login 1.1.0 9초, idor-memo 1.0.0 3초, cmdi-ping 1.0.0 3초)와 등록
+- 임시 학습자로 nginx와 공격 대상 포트를 거친 실습: 가입·승인·로그인, `sqli-login` 실습 생성, 공격 대상 GET·POST, 주소창 경로 기록, 웹 터미널 WebSocket 101, 공격 검증(공격 없이 FAIL), 종료와 정리. 임시 계정은 지움
+- 실습 생성(READY까지) 194~214초. 개발 VM은 71초. 단계별로 Pod 시작에서 Pod 안 dockerd까지 11초, Pod 안 이미지 load(`images.tar`) 141초(개발 44초), Compose와 DB healthy 31초. 미정(실측 후 결정): 원인(Pod CPU 제한 `500m`, CPU 전원 설정 `powersave` 등)을 재고 `hackforge.lab.start-timeout`(5분)과 함께 정한다
