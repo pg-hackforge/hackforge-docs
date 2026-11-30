@@ -22,6 +22,8 @@
 ## 작업
 
 - [x] 1. [docs] ADR 038, 이 작업 목록 (확인: ADR 014·019·035와 맞음)
-- [ ] 2. [challenge] template: `meta/description.md` 예시, `register.sh`·`check.sh` 형식 검사, README (테스트: 형식이 틀린 설명으로 거절, CI)
-- [ ] 3. [challenge] `sqli-login`, `idor-memo`, `cmdi-ping`: 설명 새 형식, 형식 검사, 개발 DB 다시 등록 (확인: CI, 개발 DB 문제 상세 API)
-- [ ] 4. [fe] 문제 탭 분류 줄과 정보 칸, 설명 제목 모양, mock 설명 (테스트: 화면 테스트, mock 캡처)
+- [x] 2. [challenge] template: `meta/description.md` 예시, `register.sh`·`check.sh` 형식 검사, README (테스트: 형식이 틀린 설명으로 거절, CI) — hackforge-challenge-template #8
+- [x] 3. [challenge] `sqli-login`, `idor-memo`, `cmdi-ping`: 설명 새 형식, 형식 검사, 개발 DB 다시 등록 (확인: CI, 개발 DB 문제 상세 API) — sqli #6, idor-memo #3, cmdi-ping #2. 2026-12-01 개발 DB에 같은 이미지로 다시 등록
+- [x] 4. [fe] 문제 탭 분류 줄과 정보 칸, 설명 제목 모양, mock 설명 (테스트: 화면 테스트, mock 캡처) — hackforge-fe #42
+
+같은 PR들로 문제 저장소도 `suhodang` 비공개 사본에 자동 동기화한다(template `mirror.yml`의 `if`를 `pg-hackforge` 저장소 전체로, 2026-11-30 사람이 요청).
