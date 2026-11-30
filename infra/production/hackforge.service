@@ -1,0 +1,24 @@
+# 백엔드(ADR 039). /etc/systemd/system/hackforge.service
+# 배포 스크립트가 /opt/hackforge/current를 새 버전으로 바꾸고 이 서비스를 재시작한다
+[Unit]
+Description=Hackforge backend
+After=network-online.target postgresql.service kubelet.service htpdate.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+User=hackforge
+Group=hackforge
+EnvironmentFile=/etc/hackforge/hackforge.env
+WorkingDirectory=/opt/hackforge
+ExecStart=/usr/bin/java -Xms256m -Xmx1g -jar /opt/hackforge/current/hackforge-be.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
