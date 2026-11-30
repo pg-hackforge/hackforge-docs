@@ -20,6 +20,7 @@
 
 - 배포 준비(v1에서 옮김, 2026-11-27 사람이 결정). 미정(결정 필요): 운영 서버 사양, 학교 규칙, 공유기 NAT와 hairpin NAT, 운영 시작 날짜, 백엔드와 DB를 클러스터 안에 둘지, reverse proxy, 노드 이미지 import, 배포 방법, DB 백업, 첫 관리자 계정
 - 이용약관과 개인정보 처리방침(배포 준비에 포함, 2026-11-27 사람이 결정). 실제 사용자를 받기 전에 필요하고 관리자 열람과 수락 뒤 조작(ADR 033)을 고지함
+- 화면·API에 지금 버전 표시(운영 중 확인과 버그 신고, [ADR 037](decisions/037-버전과-릴리즈.md))
 - 백엔드가 꺼진 배포 중 점검 화면(reverse proxy 고정 페이지, ADR 034)
 - hackforge-docs #94 실습 세션 운영 관리(일괄 종료, 종료 안내, 관리자 세션 보기와 학습자 수락 뒤 조작): [ADR 033](decisions/033-실습-세션-운영-관리.md), [specs/lab-admin](specs/lab-admin/tasks.md). v1에서 옮김(2026-11-27 사람이 결정)
 - hackforge-docs #95 공지와 점검 안내: [ADR 034](decisions/034-공지와-점검.md), [specs/notices](specs/notices/tasks.md). 점검 자동 종료가 #94의 일괄 종료를 씀. v1에서 옮김(2026-11-27 사람이 결정)
