@@ -1,0 +1,11 @@
+# CPU 전원 설정을 performance로 고정(production.md 1절). /etc/systemd/system/cpu-performance.service
+# 기본값 powersave에서는 실습 Pod 안 이미지 load가 약 3배 느리다(production.md 2절 실측)
+[Unit]
+Description=CPU governor performance (Hackforge 실습 생성 시간)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor'
+
+[Install]
+WantedBy=multi-user.target
