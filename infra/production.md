@@ -3,7 +3,7 @@
 운영 서버의 호스트 구성(PostgreSQL, Java, nginx, 백엔드 서비스)과 배포, 되돌리기, 공유기 설정 절차다. 클러스터는 [클러스터 구성 runbook](cluster-setup.md)을 먼저 끝낸 뒤 한다.
 
 - 결정: [ADR 039](../decisions/039-운영-배포.md)(운영 배포), [ADR 037](../decisions/037-버전과-릴리즈.md)(버전과 tag), [ADR 022](../decisions/022-공격-대상과-웹-터미널-연결.md)(공격 대상 포트)
-- 파일: [production/](production/) — systemd unit, 설정 예시, nginx 설정, 배포 스크립트. 서버 파일을 바꾸면 이 폴더도 같은 PR에서 고친다
+- 파일: [production/](production/) — systemd unit(백엔드, CPU 전원 설정), 설정 예시, nginx 설정, 배포 스크립트. 서버 파일을 바꾸면 이 폴더도 같은 PR에서 고친다
 - 기준(2026-11-30): Ubuntu 24.04.5, PostgreSQL 18.7(PGDG), OpenJDK 25.0.5(Ubuntu), nginx 1.24
 
 > DB 비밀번호, kubeconfig, token은 커밋하지 않고 화면에 출력하지 않는다. 이 문서에는 경로만 적는다.
@@ -38,6 +38,14 @@ java -version; nginx -v; psql --version
 sudo -u postgres psql -Atc "show listen_addresses"                  # localhost
 ```
 
+CPU 전원 설정을 `performance`로 고정한다. 기본값 `powersave`에서는 실습 생성이 약 3배 느리다(2절 실측). 재부팅 때마다 적용되도록 서비스로 둔다.
+
+```bash
+sudo install -m 644 production/cpu-performance.service /etc/systemd/system/cpu-performance.service
+sudo systemctl enable --now cpu-performance
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor             # performance
+```
+
 ## 2. 실행 계정, DB, 설정 파일
 
 ```bash
@@ -58,24 +66,28 @@ sudo chown root:hackforge /etc/hackforge/hackforge.env && sudo chmod 640 /etc/ha
 설정 값은 [hackforge.env.example](production/hackforge.env.example)의 주석을 본다. 바꾼 뒤에는 `sudo systemctl restart hackforge`.
 
 - `HACKFORGE_LAB_WEB_PORT`, `HACKFORGE_LAB_TARGET_PORT`는 공유기에서 받는 포트 번호와 같아야 한다. 백엔드가 이 번호로 공격 대상 주소와 `frame-ancestors`를 만든다
-- `HACKFORGE_LAB_CPU` 2, `HACKFORGE_LAB_MAX_CONCURRENT` 5, `HACKFORGE_LAB_START_TIMEOUT` 2m. 메모리는 기본값 512Mi. 근거는 아래 실측
+- `HACKFORGE_LAB_CPU` 500m, `HACKFORGE_LAB_MAX_CONCURRENT` 20, `HACKFORGE_LAB_START_TIMEOUT` 3m. 메모리는 기본값 512Mi. 근거는 아래 실측. CPU 전원 설정 performance가 전제다(1절)
 - `SERVER_SERVLET_SESSION_COOKIE_SECURE`는 HTTP로 공개하는 동안 `false`, HTTPS(#74) 뒤 `true`
 
 ### 실습 자원 실측 (2026-12-01)
 
-실습 Pod와 같은 spec(Sysbox, user namespace, requests=limits, emptyDir 2Gi)으로 Pod만 따로 띄워 READY까지 쟀다. `sqli-login:1.1.0`(서비스 이미지 `images.tar` 414MB) 기준이다.
+실습 Pod와 같은 spec(Sysbox, user namespace, requests=limits, emptyDir 2Gi)으로 Pod만 따로 띄워 READY까지 쟀다. `sqli-login:1.1.0`(서비스 이미지 `images.tar` 414MB) 기준이다. 정원을 최대로 두는 것이 목표다.
 
-| CPU | 전체 | dockerd | 이미지 load | Compose와 healthy |
-|---|---|---|---|---|
-| 500m | 197초 | 15초 | 146초 | 30초 |
-| 1 | 63초 | 4초 | 42초 | 10초 |
-| 2 | 29초 | 4초 | 12초 | 9초 |
-| 4 | 29초 | 4초 | 10초 | 10초 |
+1개만 띄웠을 때(전체 / 이미지 load):
 
-- 느린 원인은 CPU 제한이다. 메모리를 2Gi로 올려도 그대로였다(219초). 2를 넘으면 빨라지지 않는다. CPU 전원 설정(`powersave`)은 2에서 이미 충분히 빨라서 바꾸지 않았다
-- CPU 2로 5개를 동시에 시작해도 각각 30~32초였다
-- 메모리(CPU 2, READY 뒤 15초): `sqli-login`은 실제 사용(anon) 233Mi와 파일 cache 184Mi로 512Mi 상한에 닿지만 cache는 회수되는 메모리라 OOM kill은 0이다. `idor-memo` 최대 374Mi, `cmdi-ping` 최대 210Mi. 문제마다 전체 9~30초
-- 정원: CPU requests 합계가 노드 16 중 시스템 Pod 2.85이므로 CPU 2짜리는 6개까지 들어간다. 호스트의 백엔드, DB, nginx는 Kubernetes가 계산하지 않으니 한 자리를 남겨 5로 둔다
+| CPU | `powersave` | `performance` |
+|---|---|---|
+| 500m | 197초 / 146초 | 63초 / 38초 |
+| 750m | 113초 / 85초 | 42초 / 24초 |
+| 1 | 63초 / 42초 | 33초 / 18초 |
+| 1.5 | 39초 / 20초 | 28초 / 11초 |
+| 2 | 29초 / 12초 | 25초 / 9초 |
+
+- 느린 원인은 CPU 제한과 CPU 전원 설정이다. 메모리를 2Gi로 올려도 그대로였다(500m, 219초). 서버 기본값 `powersave`는 낮은 CPU 제한에서 특히 느리다
+- 여러 개 동시 시작(`performance`): 500m 10개 70~78초, 500m 20개 78~95초, 1 CPU 13개 45~51초(다시 재면 85~89초). 20개 때 디스크 쓰기 최대 1GB/s, I/O pressure 5% 이하, CPU 온도 최고 78°C
+- 동시 시작 실패: 20개 중 1개가 이미지 load 뒤 Compose에서 멈췄고, 13개 중 1개가 Sysbox 오류(`failed to pre-register with sysbox-fs`)로 시작하지 못했다. 백엔드가 생성 제한 시간 뒤 1회 다시 만든다
+- 메모리(READY 뒤): `sqli-login`은 실제 사용(anon) 233Mi와 파일 cache 184Mi로 512Mi 상한에 닿지만 cache는 회수되는 메모리라 OOM kill은 0이다. `idor-memo` 최대 374Mi, `cmdi-ping` 최대 210Mi
+- 정원: CPU requests는 노드 16에서 시스템 Pod 2.85를 빼면 500m짜리 26개. 메모리는 15.3GB에서 호스트(백엔드, DB, nginx, Kubernetes가 계산하지 않음) 약 3GB와 시스템 Pod 0.75GB를 빼면 512Mi짜리 약 23개. 실측한 20개로 둔다
 
 ## 3. 백엔드 kubeconfig
 
@@ -201,6 +213,7 @@ sudo -n hackforge-deploy --list    # 비밀번호 없이 됨
 
 ```bash
 systemctl is-active postgresql nginx hackforge kubelet htpdate     # active ×5
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor          # performance
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/api/auth/me     # 401(nginx 거쳐 백엔드)
 curl -s http://127.0.0.1/ | grep -o '<title>[^<]*'                         # fe
 sudo ss -tlnp | grep -E ':(80|8080|8081|5432) '                            # 80·8081 모든 interface, 8080·5432 127.0.0.1
@@ -214,4 +227,4 @@ journalctl -u hackforge -n 50 --no-pager
 - `v1.0.1` 첫 배포 47초(받기 포함), migration 14개. `v1.0.0`으로 되돌리고 다시 `v1.0.1`로 배포해 fe 빌드와 백엔드가 바뀌는 것을 확인. 재부팅 뒤 서비스 7개(postgresql, nginx, hackforge, kubelet, htpdate, containerd, sysbox)와 node Ready, `current` 유지
 - 문제 3개 import(sqli-login 1.1.0 9초, idor-memo 1.0.0 3초, cmdi-ping 1.0.0 3초)와 등록
 - 임시 학습자로 nginx와 공격 대상 포트를 거친 실습: 가입·승인·로그인, `sqli-login` 실습 생성, 공격 대상 GET·POST, 주소창 경로 기록, 웹 터미널 WebSocket 101, 공격 검증(공격 없이 FAIL), 종료와 정리. 임시 계정은 지움
-- 실습 생성(READY까지) 194~214초. 개발 VM은 71초. 단계별로 Pod 시작에서 Pod 안 dockerd까지 11초, Pod 안 이미지 load(`images.tar`) 141초(개발 44초), Compose와 DB healthy 31초. 원인은 Pod CPU 제한 `500m`이었고 CPU 2로 정했다(2절 실측, 2026-12-01)
+- 실습 생성(READY까지) 194~214초. 개발 VM은 71초. 단계별로 Pod 시작에서 Pod 안 dockerd까지 11초, Pod 안 이미지 load(`images.tar`) 141초(개발 44초), Compose와 DB healthy 31초. 원인은 Pod CPU 제한 `500m`과 CPU 전원 설정 `powersave`였다. `performance`로 바꾸고 CPU 500m, 정원 20으로 정했다(2절 실측, 2026-12-01)

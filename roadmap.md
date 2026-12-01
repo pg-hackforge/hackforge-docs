@@ -22,7 +22,7 @@ v1 뒤 보완(`v1.0.x`, 2026-11-30 시연 준비 중 찾음):
 
 ## v1.1
 
-- 배포 준비(v1에서 옮김, 2026-11-27 사람이 결정): [ADR 039](decisions/039-운영-배포.md), [specs/production-deploy](specs/production-deploy/tasks.md). 서버 사양, 공개 방식(공유기 포트포워딩, HTTP), 백엔드와 DB 위치(호스트), reverse proxy(nginx), 배포 방법(Release 파일과 배포 스크립트)은 정함(2026-12-01). 노드 이미지 import(`ctr import`)와 첫 관리자(가입 뒤 SQL)도 정하고 첫 배포 `v1.0.1`(2026-11-30). 미정(결정 필요): 학교 규칙, 공유기 관리 권한과 hairpin NAT, 운영 시작 날짜. 실습 생성 시간은 원인(CPU 제한 500m)을 찾아 CPU 2, 정원 5, 생성 제한 시간 2분으로 정함(약 30초, 2026-12-01)
+- 배포 준비(v1에서 옮김, 2026-11-27 사람이 결정): [ADR 039](decisions/039-운영-배포.md), [specs/production-deploy](specs/production-deploy/tasks.md). 서버 사양, 공개 방식(공유기 포트포워딩, HTTP), 백엔드와 DB 위치(호스트), reverse proxy(nginx), 배포 방법(Release 파일과 배포 스크립트)은 정함(2026-12-01). 노드 이미지 import(`ctr import`)와 첫 관리자(가입 뒤 SQL)도 정하고 첫 배포 `v1.0.1`(2026-11-30). 미정(결정 필요): 학교 규칙, 공유기 관리 권한과 hairpin NAT, 운영 시작 날짜. 실습 생성 시간은 원인(CPU 제한과 CPU 전원 설정 `powersave`)을 찾아 CPU 500m, 정원 20, 생성 제한 시간 3분, `performance`로 정함(20개 동시 78~95초, 2026-12-01)
 - 이용약관과 개인정보 처리방침(배포 준비에 포함, 2026-11-27 사람이 결정). 실제 사용자를 받기 전에 필요하고 관리자 열람과 수락 뒤 조작(ADR 033)을 고지함
 - 화면·API에 지금 버전 표시(운영 중 확인과 버그 신고, [ADR 037](decisions/037-버전과-릴리즈.md))
 - 백엔드가 꺼진 배포 중 점검 화면(reverse proxy 고정 페이지, ADR 034)
