@@ -58,8 +58,24 @@ sudo chown root:hackforge /etc/hackforge/hackforge.env && sudo chmod 640 /etc/ha
 설정 값은 [hackforge.env.example](production/hackforge.env.example)의 주석을 본다. 바꾼 뒤에는 `sudo systemctl restart hackforge`.
 
 - `HACKFORGE_LAB_WEB_PORT`, `HACKFORGE_LAB_TARGET_PORT`는 공유기에서 받는 포트 번호와 같아야 한다. 백엔드가 이 번호로 공격 대상 주소와 `frame-ancestors`를 만든다
-- `HACKFORGE_LAB_MAX_CONCURRENT`는 미정(실측 후 결정). 메모리 15GB에서 실습 여러 개를 띄워 잰 뒤 정한다
+- `HACKFORGE_LAB_CPU` 2, `HACKFORGE_LAB_MAX_CONCURRENT` 5, `HACKFORGE_LAB_START_TIMEOUT` 2m. 메모리는 기본값 512Mi. 근거는 아래 실측
 - `SERVER_SERVLET_SESSION_COOKIE_SECURE`는 HTTP로 공개하는 동안 `false`, HTTPS(#74) 뒤 `true`
+
+### 실습 자원 실측 (2026-12-01)
+
+실습 Pod와 같은 spec(Sysbox, user namespace, requests=limits, emptyDir 2Gi)으로 Pod만 따로 띄워 READY까지 쟀다. `sqli-login:1.1.0`(서비스 이미지 `images.tar` 414MB) 기준이다.
+
+| CPU | 전체 | dockerd | 이미지 load | Compose와 healthy |
+|---|---|---|---|---|
+| 500m | 197초 | 15초 | 146초 | 30초 |
+| 1 | 63초 | 4초 | 42초 | 10초 |
+| 2 | 29초 | 4초 | 12초 | 9초 |
+| 4 | 29초 | 4초 | 10초 | 10초 |
+
+- 느린 원인은 CPU 제한이다. 메모리를 2Gi로 올려도 그대로였다(219초). 2를 넘으면 빨라지지 않는다. CPU 전원 설정(`powersave`)은 2에서 이미 충분히 빨라서 바꾸지 않았다
+- CPU 2로 5개를 동시에 시작해도 각각 30~32초였다
+- 메모리(CPU 2, READY 뒤 15초): `sqli-login`은 실제 사용(anon) 233Mi와 파일 cache 184Mi로 512Mi 상한에 닿지만 cache는 회수되는 메모리라 OOM kill은 0이다. `idor-memo` 최대 374Mi, `cmdi-ping` 최대 210Mi. 문제마다 전체 9~30초
+- 정원: CPU requests 합계가 노드 16 중 시스템 Pod 2.85이므로 CPU 2짜리는 6개까지 들어간다. 호스트의 백엔드, DB, nginx는 Kubernetes가 계산하지 않으니 한 자리를 남겨 5로 둔다
 
 ## 3. 백엔드 kubeconfig
 
@@ -198,4 +214,4 @@ journalctl -u hackforge -n 50 --no-pager
 - `v1.0.1` 첫 배포 47초(받기 포함), migration 14개. `v1.0.0`으로 되돌리고 다시 `v1.0.1`로 배포해 fe 빌드와 백엔드가 바뀌는 것을 확인. 재부팅 뒤 서비스 7개(postgresql, nginx, hackforge, kubelet, htpdate, containerd, sysbox)와 node Ready, `current` 유지
 - 문제 3개 import(sqli-login 1.1.0 9초, idor-memo 1.0.0 3초, cmdi-ping 1.0.0 3초)와 등록
 - 임시 학습자로 nginx와 공격 대상 포트를 거친 실습: 가입·승인·로그인, `sqli-login` 실습 생성, 공격 대상 GET·POST, 주소창 경로 기록, 웹 터미널 WebSocket 101, 공격 검증(공격 없이 FAIL), 종료와 정리. 임시 계정은 지움
-- 실습 생성(READY까지) 194~214초. 개발 VM은 71초. 단계별로 Pod 시작에서 Pod 안 dockerd까지 11초, Pod 안 이미지 load(`images.tar`) 141초(개발 44초), Compose와 DB healthy 31초. 미정(실측 후 결정): 원인(Pod CPU 제한 `500m`, CPU 전원 설정 `powersave` 등)을 재고 `hackforge.lab.start-timeout`(5분)과 함께 정한다
+- 실습 생성(READY까지) 194~214초. 개발 VM은 71초. 단계별로 Pod 시작에서 Pod 안 dockerd까지 11초, Pod 안 이미지 load(`images.tar`) 141초(개발 44초), Compose와 DB healthy 31초. 원인은 Pod CPU 제한 `500m`이었고 CPU 2로 정했다(2절 실측, 2026-12-01)
