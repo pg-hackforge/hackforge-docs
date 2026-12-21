@@ -107,7 +107,7 @@ sudo install -m 755 production/hackforge-deploy.sh /usr/local/bin/hackforge-depl
 
 ## 5. 배포와 되돌리기
 
-릴리즈 순서는 ADR 037이다. 세 저장소에 같은 tag의 Release를 publish하면 CI(`release` workflow)가 `hackforge-be-<tag>.jar`와 `hackforge-fe-<tag>.tar.gz`(각각 `.sha256`)를 Release 파일로 올린다. 그다음 서버에서:
+릴리즈 순서는 ADR 037이다. `suhodang` 조직의 세 저장소에 같은 tag의 Release를 publish하면 CI(`release` workflow, `suhodang`에서만 실행)가 `hackforge-be-<tag>.jar`와 `hackforge-fe-<tag>.tar.gz`(각각 `.sha256`)를 Release 파일로 올린다. 그다음 서버에서:
 
 ```bash
 sudo hackforge-deploy v1.0.1     # 받기 → sha256 확인 → releases/<tag> → current 바꿈 → 재시작 → 상태 확인
@@ -120,7 +120,9 @@ sudo hackforge-deploy --list     # 설치된 버전과 current
 - 최근 5개 버전만 남긴다
 - fe는 `current` 링크가 바뀌는 순간 새 화면이 나간다. 백엔드가 재시작하는 몇 초 동안 `/api`는 502다
 
-Release 파일이 없는 tag(CI를 넣기 전에 publish한 Release)는 GitHub Actions에서 `release` workflow를 수동 실행(tag 입력)해 올린다.
+be·fe의 `suhodang` 저장소에서 Actions가 켜져 있어야 `release` workflow가 돈다. 배포 스크립트를 고치면 서버의 `/usr/local/bin/hackforge-deploy`도 4절의 `install` 명령으로 다시 넣는다.
+
+Release 파일이 없는 tag(CI를 넣기 전에 publish한 Release)는 `suhodang` 저장소의 GitHub Actions에서 `release` workflow를 수동 실행(tag 입력)해 올린다.
 
 ## 문제 넣기와 등록
 
