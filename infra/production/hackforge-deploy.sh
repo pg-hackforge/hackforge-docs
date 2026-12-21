@@ -8,8 +8,8 @@
 set -eu
 
 BASE=/opt/hackforge
-REPO_BE=pg-hackforge/hackforge-be
-REPO_FE=pg-hackforge/hackforge-fe
+REPO_BE=suhodang/hackforge-be
+REPO_FE=suhodang/hackforge-fe
 KEEP=5
 HEALTH_URL=http://127.0.0.1:8080/api/auth/me   # 로그인 전이라 401이면 정상
 HEALTH_WAIT=120
